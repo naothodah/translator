@@ -47,6 +47,7 @@ public struct OCRService: Sendable {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
+            try Task.checkCancellation()
             throw OCRError.recognitionFailed(String(describing: error))
         }
 
@@ -62,24 +63,48 @@ public struct OCRService: Sendable {
         })
     }
 
-    // Extract the order logic for repeatable geometric tests independent of Vision.
+    // Define rows before sorting horizontally. Comparing every pair using a
+    // tolerance is not transitive and can make .sorted depend on input order.
     static func joinedText(from lines: [OCRLine]) -> String {
-        let ordered = lines.sorted { lhs, rhs in
-            let left = lhs.bounds
-            let right = rhs.bounds
-            let leftTop = left.maxY
-            let rightTop = right.maxY
-            if abs(leftTop - rightTop) > 0.015 {
-                return leftTop > rightTop
+        let cleaned = lines.compactMap { line -> OCRLine? in
+            let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? nil : OCRLine(text: text, bounds: line.bounds)
+        }
+        let topDown = cleaned.sorted { lhs, rhs in
+            if lhs.bounds.maxY != rhs.bounds.maxY {
+                return lhs.bounds.maxY > rhs.bounds.maxY
             }
-            return left.minX < right.minX
+            if lhs.bounds.minX != rhs.bounds.minX {
+                return lhs.bounds.minX < rhs.bounds.minX
+            }
+            return lhs.text < rhs.text
         }
 
-        return ordered.compactMap { observation -> String? in
-            let line = observation.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return line.isEmpty ? nil : line
+        let tolerance: CGFloat = 0.015
+        var rows: [[OCRLine]] = []
+        for line in topDown {
+            // Anchor to the highest line in the row, not the previous one.
+            if let anchor = rows.last?.first,
+               anchor.bounds.maxY - line.bounds.maxY <= tolerance {
+                rows[rows.count - 1].append(line)
+            } else {
+                rows.append([line])
+            }
+        }
+
+        return rows.flatMap { row in
+            row.sorted { lhs, rhs in
+                if lhs.bounds.minX != rhs.bounds.minX {
+                    return lhs.bounds.minX < rhs.bounds.minX
+                }
+                if lhs.bounds.maxY != rhs.bounds.maxY {
+                    return lhs.bounds.maxY > rhs.bounds.maxY
+                }
+                return lhs.text < rhs.text
+            }.map(\.text)
         }.joined(separator: "\n")
     }
+
 }
 
 struct OCRLine {
