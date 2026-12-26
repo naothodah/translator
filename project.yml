@@ -1,0 +1,44 @@
+name: LapulyaTranslator
+options:
+  bundleIdPrefix: com.lapulya
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+targets:
+  LapulyaTranslator:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: Core
+        optional: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lapulya.translator
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Lapulya Translator
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.1.0"
+  LapulyaTranslatorTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: LapulyaTranslator
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lapulya.translator.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  LapulyaTranslator:
+    build:
+      targets:
+        LapulyaTranslator: all
+    test:
+      targets:
+        - LapulyaTranslatorTests
