@@ -64,6 +64,27 @@ final class OCRServiceTests: XCTestCase {
         XCTAssertEqual(NetworkGuardURLProtocol.requestCount, 0)
     }
 
+    func testReadingOrderIsInvariantWhenRowToleranceWouldCreateComparisonCycle() {
+        let right = OCRLine(text: "RIGHT", bounds: CGRect(x: 0.6, y: 0.86, width: 0.1, height: 0.04))
+        let left = OCRLine(text: "LEFT", bounds: CGRect(x: 0.4, y: 0.85, width: 0.1, height: 0.04))
+        let below = OCRLine(text: "BELOW", bounds: CGRect(x: 0.2, y: 0.84, width: 0.1, height: 0.04))
+        let expected = "LEFT\nRIGHT\nBELOW"
+        let permutations = [
+            [right, left, below], [right, below, left],
+            [left, right, below], [left, below, right],
+            [below, right, left], [below, left, right]
+        ]
+        for input in permutations {
+            XCTAssertEqual(OCRService.joinedText(from: input), expected)
+        }
+    }
+
+    func testReadingOrderIgnoresWhitespaceOnlyObservations() {
+        let blank = OCRLine(text: "  \n ", bounds: CGRect(x: 0.1, y: 0.88, width: 0.1, height: 0.04))
+        let text = OCRLine(text: " HELLO ", bounds: CGRect(x: 0.1, y: 0.7, width: 0.1, height: 0.04))
+        XCTAssertEqual(OCRService.joinedText(from: [text, blank]), "HELLO")
+    }
+
     func testCancelledTaskThrowsCancellationError() async throws {
         let image = try Self.makeImage(lines: ["HELLO"])
         let task = Task {

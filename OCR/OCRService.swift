@@ -57,9 +57,16 @@ public struct OCRService: Sendable {
     /// Orders Vision observations top-to-bottom, then left-to-right.
     /// Vision uses a normalized space whose origin is the lower-left corner.
     static func joinedText(from observations: [RecognizedTextObservation]) -> String {
-        let ordered = observations.sorted { lhs, rhs in
-            let left = lhs.boundingBox.cgRect
-            let right = rhs.boundingBox.cgRect
+        joinedText(from: observations.map {
+            OCRLine(text: $0.transcript, bounds: $0.boundingBox.cgRect)
+        })
+    }
+
+    // Extract the order logic for repeatable geometric tests independent of Vision.
+    static func joinedText(from lines: [OCRLine]) -> String {
+        let ordered = lines.sorted { lhs, rhs in
+            let left = lhs.bounds
+            let right = rhs.bounds
             let leftTop = left.maxY
             let rightTop = right.maxY
             if abs(leftTop - rightTop) > 0.015 {
@@ -68,10 +75,14 @@ public struct OCRService: Sendable {
             return left.minX < right.minX
         }
 
-        let lines = ordered.compactMap { observation -> String? in
-            let line = observation.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ordered.compactMap { observation -> String? in
+            let line = observation.text.trimmingCharacters(in: .whitespacesAndNewlines)
             return line.isEmpty ? nil : line
-        }
-        return lines.joined(separator: "\n")
+        }.joined(separator: "\n")
     }
+}
+
+struct OCRLine {
+    let text: String
+    let bounds: CGRect
 }
