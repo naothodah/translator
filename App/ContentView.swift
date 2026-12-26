@@ -206,7 +206,7 @@ private struct SettingsView: View {
         NavigationStack {
             Form {
                 Section(t("Интерфейс", "Interface")) {
-                    Toggle("English", isOn: $interfaceEnglish)
+                    Toggle("English / Английский", isOn: $interfaceEnglish)
                 }
                 Section("OpenRouter") {
                     Text(model.hasAPIKey ? t("Ключ сохранён в Keychain.", "Key saved in Keychain.") : t("API-ключ не добавлен.", "No API key saved."))

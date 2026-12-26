@@ -1,8 +1,8 @@
-name: iOS build and tests
+name: iOS build and tests / Сборка и тесты iOS
 
 on:
   push:
-    branches: [lapulya/ios-foundation, lapulya/ios-ocr-integration]
+    branches: [lapulya/ios-foundation, lapulya/ios-ocr-integration, lapulya/ios-ru-docs]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -20,19 +20,19 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Install XcodeGen
+      - name: Install XcodeGen / Установка XcodeGen
         run: brew install xcodegen
-      - name: Generate project
+      - name: Generate project / Генерация проекта
         run: |
           xcodebuild -version
           xcodegen generate
-      - name: Discover iPhone simulator
+      - name: Discover iPhone simulator / Поиск симулятора iPhone
         id: simulator
         run: |
           DEVICE=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; iphones=[d["udid"] for rt,ds in devices.items() if "iOS" in rt for d in ds if d.get("isAvailable") and d["name"].startswith("iPhone")]; print(iphones[0] if iphones else "")')
           test -n "$DEVICE"
           echo "id=$DEVICE" >> "$GITHUB_OUTPUT"
-      - name: Build and test without signing
+      - name: Build and test without signing / Сборка и тесты без подписи
         run: |
           set -o pipefail
           xcodebuild -project LapulyaTranslator.xcodeproj -scheme LapulyaTranslator -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
