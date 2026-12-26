@@ -2,7 +2,7 @@ name: iOS build and tests / Сборка и тесты iOS
 
 on:
   push:
-    branches: [lapulya/ios-foundation, lapulya/ios-ocr-integration, lapulya/ios-ru-docs, lapulya/ios-share-extension]
+    branches: [lapulya/ios-foundation, lapulya/ios-ocr-integration, lapulya/ios-ru-docs, lapulya/ios-share-extension, lapulya/ios-keyboard-extension]
   pull_request:
     branches: [main]
   workflow_dispatch:
