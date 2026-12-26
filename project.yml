@@ -15,6 +15,7 @@ targets:
       - App
       - path: Core
         optional: true
+      - OCR
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lapulya.translator
@@ -28,6 +29,7 @@ targets:
     platform: iOS
     sources:
       - Tests
+      - OCRTests
     dependencies:
       - target: LapulyaTranslator
     settings:
