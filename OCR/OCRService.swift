@@ -58,9 +58,15 @@ public struct OCRService: Sendable {
     /// Orders Vision observations top-to-bottom, then left-to-right.
     /// Vision uses a normalized space whose origin is the lower-left corner.
     static func joinedText(from observations: [RecognizedTextObservation]) -> String {
-        joinedText(from: observations.map {
-            OCRLine(text: $0.transcript, bounds: $0.boundingBox.cgRect)
-        })
+        // transcript is not present in the iOS 18 / Xcode 16 SDK.
+        // В SDK iOS 18 / Xcode 16 нет свойства transcript.
+        let lines: [OCRLine] = observations.compactMap { observation in
+            guard let text = observation.topCandidates(1).first?.string else {
+                return nil
+            }
+            return OCRLine(text: text, bounds: observation.boundingBox.cgRect)
+        }
+        return joinedText(from: lines)
     }
 
     // Define rows before sorting horizontally. Comparing every pair using a
