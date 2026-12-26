@@ -115,11 +115,11 @@ final class KeyboardInputTests: XCTestCase {
         KeyboardNetworkProbe.reset()
         let model = Self.model()
         model.updateFullAccess(true)
-        model.onlineConsent = true
         model.setEntryMode(.compose)
         model.typeKey("Hello") { _ in }
         model.targetLanguage = "ru"
         model.translationMode = .online
+        model.onlineConsent = true
         model.acceptPastedKey("test-key")
         XCTAssertEqual(KeyboardNetworkProbe.count, 0)
         let request = try XCTUnwrap(model.beginTranslation())
@@ -127,6 +127,7 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertEqual(KeyboardNetworkProbe.count, 1)
         XCTAssertEqual(model.translatedText, "Привет")
         XCTAssertFalse(model.hasSessionKey)
+        XCTAssertFalse(model.onlineConsent)
         var inserted: String?
         model.insertTranslation { inserted = $0 }
         XCTAssertEqual(inserted, "Привет")
@@ -137,10 +138,10 @@ final class KeyboardInputTests: XCTestCase {
         KeyboardNetworkProbe.reset()
         let model = Self.model()
         model.updateFullAccess(true)
-        model.onlineConsent = true
         model.setEntryMode(.compose)
         model.typeKey("Hello") { _ in }
         model.translationMode = .online
+        model.onlineConsent = true
         model.acceptPastedKey("test-key")
         let request = try XCTUnwrap(model.beginTranslation())
         model.updateFullAccess(false)
@@ -160,6 +161,22 @@ final class KeyboardInputTests: XCTestCase {
         model.fail(TranslationError.offlineUnavailable, offline: true)
         XCTAssertEqual(model.failure, .translation(.offlineUnavailable))
         XCTAssertEqual(model.buffer, "Hello")
+        XCTAssertEqual(KeyboardNetworkProbe.count, 0)
+    }
+
+    @MainActor
+    func testBufferChangesRequireRenewedOnlineConsent() {
+        KeyboardNetworkProbe.reset()
+        let model = Self.model()
+        model.updateFullAccess(true)
+        model.setEntryMode(.compose)
+        model.typeKey("Hello") { _ in }
+        model.translationMode = .online
+        model.onlineConsent = true
+        model.typeKey("!") { _ in }
+        XCTAssertFalse(model.onlineConsent)
+        XCTAssertNil(model.beginTranslation())
+        XCTAssertEqual(model.failure, .consentRequired)
         XCTAssertEqual(KeyboardNetworkProbe.count, 0)
     }
 

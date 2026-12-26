@@ -87,15 +87,19 @@ struct KeyboardView: View {
         .padding(5)
         .translationTask(configuration) { session in
             guard let request = offlineRequest, model.isTranslating else { return }
+            let generation = model.generation
             do {
                 let result = try await AppleTranslationAdapter().translate(request, using: session) {
-                    model.showLanguageDownload()
+                    if model.generation == generation { model.showLanguageDownload() }
                 }
+                try Task.checkCancellation()
+                guard model.generation == generation else { return }
                 model.receiveTranslation(result)
             } catch {
+                guard model.generation == generation else { return }
                 model.fail(error, offline: true)
             }
-            offlineRequest = nil
+            if model.generation == generation { offlineRequest = nil }
         }
         .onChange(of: model.hasFullAccess) { _, allowed in
             if !allowed { onlineTask?.cancel() }

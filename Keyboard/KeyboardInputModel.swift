@@ -18,9 +18,9 @@ final class KeyboardInputModel: ObservableObject {
     @Published private(set) var entryMode: KeyboardEntryMode = .direct
     @Published private(set) var buffer = ""
     @Published private(set) var translatedText = ""
-    @Published var translationMode: TranslationMode = .offline
-    @Published var sourceLanguage: String? = nil
-    @Published var targetLanguage = "en"
+    @Published var translationMode: TranslationMode = .offline { didSet { if oldValue != translationMode { onlineConsent = false } } }
+    @Published var sourceLanguage: String? = nil { didSet { if oldValue != sourceLanguage { invalidateResult(); onlineConsent = false } } }
+    @Published var targetLanguage = "en" { didSet { if oldValue != targetLanguage { invalidateResult(); onlineConsent = false } } }
     @Published var onlineConsent = false
     @Published var rememberKey = false
     @Published private(set) var hasFullAccess = false
@@ -31,6 +31,7 @@ final class KeyboardInputModel: ObservableObject {
     @Published private(set) var needsLanguageDownload = false
     @Published private(set) var failure: KeyboardFailure?
 
+    private(set) var generation = UUID()
     private var sessionKey: String?
     private var pendingRequest: TranslationRequest?
     private var completedRequest: TranslationRequest?
@@ -69,6 +70,7 @@ final class KeyboardInputModel: ObservableObject {
             hostInsert(key)
         case .compose:
             buffer.append(key)
+            onlineConsent = false
             invalidateResult()
         }
     }
@@ -81,6 +83,7 @@ final class KeyboardInputModel: ObservableObject {
         case .compose:
             guard !buffer.isEmpty else { return }
             buffer.removeLast()
+            onlineConsent = false
             invalidateResult()
         }
     }
@@ -117,6 +120,7 @@ final class KeyboardInputModel: ObservableObject {
         do {
             try request.validate()
             invalidateResult()
+            generation = UUID()
             pendingRequest = request
             isTranslating = true
             return request
@@ -168,6 +172,7 @@ final class KeyboardInputModel: ObservableObject {
             hasSavedAPIKey = false
             clearSessionKey()
             if isTranslating && translationMode == .online {
+                generation = UUID()
                 isTranslating = false
                 needsLanguageDownload = false
                 pendingRequest = nil
@@ -227,7 +232,13 @@ final class KeyboardInputModel: ObservableObject {
             failWithKeyboardError(.consentRequired)
             return
         }
-        defer { clearSessionKey() }
+        let requestGeneration = generation
+        defer {
+            if generation == requestGeneration {
+                onlineConsent = false
+                clearSessionKey()
+            }
+        }
         do {
             let key: String
             if let sessionKey {
@@ -243,14 +254,17 @@ final class KeyboardInputModel: ObservableObject {
                 model: OnlineTranslationClient.defaultFreeModel
             )
             try Task.checkCancellation()
-            guard hasFullAccess, onlineConsent else { return }
+            guard generation == requestGeneration, hasFullAccess, onlineConsent else { return }
             receiveTranslation(result)
         } catch {
+            guard generation == requestGeneration else { return }
             fail(error, offline: false)
         }
     }
 
     func cancelTranslation() {
+        generation = UUID()
+        onlineConsent = false
         pendingRequest = nil
         isTranslating = false
         needsLanguageDownload = false
@@ -277,6 +291,7 @@ final class KeyboardInputModel: ObservableObject {
     }
 
     private func clearBuffer() {
+        onlineConsent = false
         buffer = ""
         invalidateResult()
         failure = nil
