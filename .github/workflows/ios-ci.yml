@@ -41,3 +41,9 @@ jobs:
           SHARE=.build/Build/Products/Debug-iphonesimulator/LapulyaTranslator.app/PlugIns/LapulyaShare.appex
           test -d "$SHARE"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$SHARE/Info.plist" | grep -Fxq 'com.apple.share-services'
+      - name: Verify embedded Keyboard extension / Проверка встроенной клавиатуры
+        run: |
+          KEYBOARD=.build/Build/Products/Debug-iphonesimulator/LapulyaTranslator.app/PlugIns/LapulyaKeyboard.appex
+          test -d "$KEYBOARD"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$KEYBOARD/Info.plist" | grep -Fxq 'com.apple.keyboard-service'
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:RequestsOpenAccess' "$KEYBOARD/Info.plist" | grep -Fxq 'true'
