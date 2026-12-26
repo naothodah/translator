@@ -16,12 +16,37 @@ targets:
       - path: Core
         optional: true
       - OCR
+      - Share/ShareInputLoader.swift
+      - Share/ShareViewModel.swift
+    dependencies:
+      - target: LapulyaShare
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lapulya.translator
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Lapulya Translator
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.1.0"
+  LapulyaShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+        excludes:
+          - Info.plist
+          - README.md
+      - Core
+      - OCR
+      - path: App/AppleTranslationAdapter.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lapulya.translator.share
+        INFOPLIST_FILE: Share/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
         CURRENT_PROJECT_VERSION: "1"
         MARKETING_VERSION: "0.1.0"
   LapulyaTranslatorTests:

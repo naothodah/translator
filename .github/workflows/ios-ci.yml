@@ -35,4 +35,9 @@ jobs:
       - name: Build and test without signing / Сборка и тесты без подписи
         run: |
           set -o pipefail
-          xcodebuild -project LapulyaTranslator.xcodeproj -scheme LapulyaTranslator -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+          xcodebuild -project LapulyaTranslator.xcodeproj -scheme LapulyaTranslator -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -derivedDataPath .build -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - name: Verify embedded Share extension / Проверка встроенного Share Extension
+        run: |
+          SHARE=.build/Build/Products/Debug-iphonesimulator/LapulyaTranslator.app/PlugIns/LapulyaShare.appex
+          test -d "$SHARE"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$SHARE/Info.plist" | grep -Fxq 'com.apple.share-services'
