@@ -1,5 +1,7 @@
 # Lapulya Translator iOS MVP Implementation Plan
 
+[Русская версия](2026-12-26-ios-translator.ru.md)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax.
 
 **Goal:** Build a native offline/AI translator with keyboard, system share, and screenshot OCR support.

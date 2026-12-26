@@ -1,8 +1,40 @@
 # Lapulya Translator
 
+**Русский** · [English](#english)
+
+Нативная основа переводчика для iOS 18+ (SwiftUI, Apple Translation, OpenRouter). Интерфейс на русском и английском языках.
+
+## Сборка
+
+На компьютере Mac с Xcode 16 или новее и XcodeGen:
+
+```sh
+brew install xcodegen
+xcodegen generate
+open LapulyaTranslator.xcodeproj
+```
+
+Выберите симулятор iOS 18+ или устройство с подписью через свой аккаунт Apple. CI проверяет сборку без подписи и запускает тесты на симуляторе; это не подтверждает возможность установки на устройство. Для проверки загрузки языков и фактического перевода Apple нужен настоящий iPhone.
+
+## Режимы
+
+- **Офлайн:** Apple переводит текст непосредственно на устройстве с установленными языками. При первом запуске система может попросить загрузить языки. Доступность зависит от пары языков и устройства. Переход на онлайн-перевод автоматически не выполняется.
+- **ИИ онлайн:** добавьте собственный API-ключ OpenRouter в настройках. Ключ хранится в Keychain устройства. Запрос явно использует `openrouter/free` или один идентификатор модели с суффиксом `:free`; платные модели и платные запасные маршруты запрещены. Текст отправляется OpenRouter только после нажатия «Перевести». Бесплатные лимиты и доступность зависят от провайдера.
+- Введённый текст и результат не сохраняются приложением; копирование осуществляется только по вашему действию.
+
+Модуль OCR подключается отдельной веткой; использование его из интерфейса и интеграция с клавиатурой, Share Extension и Safari — дальнейшие этапы. Для установки с Windows необходим отдельный действующий способ подписи и подготовки устройства; неподписанную сборку симулятора нельзя установить на iPhone.
+
+### Документация
+
+- [Архитектура MVP](docs/superpowers/specs/2026-12-26-ios-translator-design.ru.md)
+- [План разработки](docs/superpowers/plans/2026-12-26-ios-translator.ru.md)
+- [Распознавание текста (OCR)](OCR/README.md)
+
+## English
+
 Native iOS 18+ translator foundation (SwiftUI, Apple Translation, OpenRouter). Russian and English UI.
 
-## Build
+### Build
 On a Mac with Xcode 16 or newer and XcodeGen:
 ```sh
 brew install xcodegen
@@ -11,9 +43,15 @@ open LapulyaTranslator.xcodeproj
 ```
 Select an iOS 18+ simulator or a device signed with your Apple account. CI performs an unsigned simulator build and unit tests independently of device provisioning. A real iPhone is required to verify Apple's language downloads and translation.
 
-## Modes
+### Modes
 - **Offline:** Apple translates on-device using installed languages. First use may request downloads. Availability varies by language pair and device. Online fallback is never automatic.
 - **Online AI:** Add your own OpenRouter key in Settings. It stays in the device Keychain. The request explicitly uses `openrouter/free` or one model ID ending in `:free`; paid models and paid fallback are disallowed. Text is sent to OpenRouter only when Translate is tapped. Free quotas and availability are provider-controlled.
 - The host does not persist entered text or results; copying is explicit.
 
-Keyboard, share extension, OCR and Safari integration are separate future modules. They are not included in this foundation. Installation on Windows requires a separate valid signing/provisioning workflow; an unsigned simulator build cannot be installed on an iPhone.
+The separate integration branch connects the OCR module; exposing OCR in the user interface and integrating the keyboard, Share Extension and Safari remain future stages. Installation on Windows requires a separate valid signing/provisioning workflow; an unsigned simulator build cannot be installed on an iPhone.
+
+### Documentation
+
+- [MVP design](docs/superpowers/specs/2026-12-26-ios-translator-design.md)
+- [Implementation plan](docs/superpowers/plans/2026-12-26-ios-translator.md)
+- [OCR (Russian)](OCR/README.md)

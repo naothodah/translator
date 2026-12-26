@@ -1,5 +1,7 @@
 # Lapulya Translator — iOS MVP design
 
+[Русская версия](2026-12-26-ios-translator-design.ru.md)
+
 ## Goal
 Translate text in the host app, messaging apps and other cooperating apps with the fewest possible steps, with offline and AI modes. Target iOS 18+ (including iPhone 13). Development is native Swift/SwiftUI; the public repository contains no credentials.
 
