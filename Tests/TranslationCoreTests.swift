@@ -44,6 +44,26 @@ final class TranslationCoreTests: XCTestCase {
         }
     }
 
+    func testMissingKeyRejectedBeforeNetwork() async {
+        StubURLProtocol.handler = { _ in
+            XCTFail("No request expected without a key")
+            return (500, "{}")
+        }
+        do {
+            _ = try await client().translate(request, apiKey: " ", model: freeModel)
+            XCTFail("Expected missing key error")
+        } catch {
+            XCTAssertEqual(error as? TranslationError, .missingAPIKey)
+        }
+    }
+
+    func testOnlyExplicitFreeModelIDsAreAccepted() {
+        XCTAssertTrue(OnlineTranslationClient.isFreeModel("openrouter/free"))
+        XCTAssertTrue(OnlineTranslationClient.isFreeModel(freeModel))
+        XCTAssertFalse(OnlineTranslationClient.isFreeModel("openai/gpt-4o:free,openai/gpt-4o"))
+        XCTAssertFalse(OnlineTranslationClient.isFreeModel("openai/gpt-4o"))
+    }
+
     func testSuccessParsesTranslationAndSendsOnlyOneFreeModel() async throws {
         StubURLProtocol.handler = { urlRequest in
             XCTAssertEqual(urlRequest.url?.absoluteString, "https://openrouter.ai/api/v1/chat/completions")
@@ -94,9 +114,10 @@ final class TranslationCoreTests: XCTestCase {
         stream.open()
         defer { stream.close() }
         var result = Data()
-        var buffer = [UInt8](repeating: 0, count: 4096)
+        let capacity = 4096
+        var buffer = [UInt8](repeating: 0, count: capacity)
         while true {
-            let count = stream.read(&buffer, maxLength: buffer.count)
+            let count = stream.read(&buffer, maxLength: capacity)
             if count <= 0 { return count == 0 ? result : nil }
             result.append(contentsOf: buffer.prefix(count))
         }

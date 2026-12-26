@@ -34,6 +34,18 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lapulya.translator.tests
         GENERATE_INFOPLIST_FILE: YES
+  LapulyaTranslatorUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: LapulyaTranslator
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lapulya.translator.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LapulyaTranslator
 schemes:
   LapulyaTranslator:
     build:
@@ -42,3 +54,4 @@ schemes:
     test:
       targets:
         - LapulyaTranslatorTests
+        - LapulyaTranslatorUITests

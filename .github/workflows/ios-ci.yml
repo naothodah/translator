@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-ci-${{ github.ref }}
+  group: ios-ci-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
