@@ -18,8 +18,11 @@ targets:
       - OCR
       - Share/ShareInputLoader.swift
       - Share/ShareViewModel.swift
+      - Keyboard/KeyboardInputModel.swift
     dependencies:
       - target: LapulyaShare
+        embed: true
+      - target: LapulyaKeyboard
         embed: true
     settings:
       base:
@@ -44,6 +47,25 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lapulya.translator.share
         INFOPLIST_FILE: Share/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.1.0"
+  LapulyaKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Keyboard
+        excludes:
+          - Info.plist
+          - README.md
+      - Core
+      - path: App/AppleTranslationAdapter.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lapulya.translator.keyboard
+        INFOPLIST_FILE: Keyboard/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
