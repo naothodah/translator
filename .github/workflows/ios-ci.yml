@@ -2,7 +2,7 @@ name: iOS build and tests
 
 on:
   push:
-    branches: [lapulya/ios-foundation]
+    branches: [lapulya/ios-foundation, lapulya/ios-ocr-integration]
   pull_request:
     branches: [main]
   workflow_dispatch:
