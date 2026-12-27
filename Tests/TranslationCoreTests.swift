@@ -8,6 +8,7 @@ final class TranslationCoreTests: XCTestCase {
 
     override func tearDown() {
         StubURLProtocol.handler = nil
+        StubURLProtocol.responseHeaders = [:]
         super.tearDown()
     }
 
@@ -74,10 +75,62 @@ final class TranslationCoreTests: XCTestCase {
             XCTAssertEqual(json["model"] as? String, "google/gemma-4-31b-it:free")
             XCTAssertNil(json["models"], "Do not send a fallback model array")
             XCTAssertEqual((json["provider"] as? [String: Any])?["allow_fallbacks"] as? Bool, false)
+            Self.assertZeroPrice(json)
             return (200, #"{"choices":[{"message":{"content":"Привет"}}]}"#)
         }
         let result = try await client().translate(request, apiKey: "test-key", model: freeModel)
         XCTAssertEqual(result, TranslationResult(text: "Привет"))
+    }
+
+    func testAutomaticFreeRouterUsesFreeOnlyFailover() async throws {
+        StubURLProtocol.handler = { urlRequest in
+            let data = try XCTUnwrap(Self.requestBody(urlRequest))
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(json["model"] as? String, "openrouter/free")
+            XCTAssertNil(json["models"], "Do not supply paid or hidden fallback model IDs")
+            XCTAssertEqual((json["provider"] as? [String: Any])?["allow_fallbacks"] as? Bool, true)
+            Self.assertZeroPrice(json)
+            return (200, #"{"choices":[{"message":{"content":"Привет"}}]}"#)
+        }
+        let result = try await client().translate(request, apiKey: "test-key", model: "openrouter/free")
+        XCTAssertEqual(result, TranslationResult(text: "Привет"))
+    }
+
+    private static func assertZeroPrice(_ json: [String: Any], file: StaticString = #filePath, line: UInt = #line) {
+        let prices = (json["provider"] as? [String: Any])?["max_price"] as? [String: Int]
+        XCTAssertEqual(prices, ["prompt": 0, "completion": 0, "request": 0, "image": 0], file: file, line: line)
+        XCTAssertNil(json["plugins"], file: file, line: line)
+    }
+
+    func testProvider429IsNotReportedAsAnUnknownQuota() async {
+        StubURLProtocol.responseHeaders = ["x-openrouter-error-origin": "provider", "Retry-After": "45"]
+        await assertDistinctRateLimit(status: 429, body: #"{"error":{"code":429,"message":"DO_NOT_EXPOSE_RAW_BODY"}}"#)
+    }
+
+    func testAccount429WithDailyResetIsDistinct() async {
+        StubURLProtocol.responseHeaders = ["X-RateLimit-Reset": String(Int((Date().timeIntervalSince1970 + 300) * 1000))]
+        await assertDistinctRateLimit(status: 429, body: #"{"error":{"code":429,"metadata":{"limit_source":"openrouter_free_tier_daily"}}}"#)
+    }
+
+    func testEmbeddedProvider429InHTTP200IsNotMissingOutput() async {
+        await assertDistinctRateLimit(status: 200, body: #"{"error":{"code":429,"metadata":{"limit_source":"upstream_provider_shared_pool"}}}"#)
+    }
+
+    private func assertDistinctRateLimit(status: Int, body: String) async {
+        var requests = 0
+        StubURLProtocol.handler = { _ in
+            requests += 1
+            return (status, body)
+        }
+        do {
+            _ = try await client().translate(request, apiKey: "test-key", model: freeModel)
+            XCTFail("Expected typed rate limit error")
+        } catch {
+            XCTAssertNotEqual(error as? TranslationError, .rateLimited)
+            XCTAssertNotEqual(error as? TranslationError, .missingOutput)
+            XCTAssertFalse(String(describing: error).contains("DO_NOT_EXPOSE_RAW_BODY"))
+        }
+        XCTAssertEqual(requests, 1, "The client must not retry automatically")
     }
 
     func testUnauthorizedMapsToCredentialError() async {
@@ -126,6 +179,7 @@ final class TranslationCoreTests: XCTestCase {
 
 private final class StubURLProtocol: URLProtocol {
     static var handler: ((URLRequest) throws -> (Int, String))?
+    static var responseHeaders: [String: String] = [:]
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
@@ -136,7 +190,7 @@ private final class StubURLProtocol: URLProtocol {
             let url = try XCTUnwrap(request.url)
             let response = try XCTUnwrap(HTTPURLResponse(
                 url: url, statusCode: status, httpVersion: nil,
-                headerFields: ["Content-Type": "application/json"]
+                headerFields: ["Content-Type": "application/json"].merging(Self.responseHeaders) { _, value in value }
             ))
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data(body.utf8))

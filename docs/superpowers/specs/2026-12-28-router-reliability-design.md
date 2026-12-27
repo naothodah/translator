@@ -1,0 +1,10 @@
+# OpenRouter reliability / Надёжность OpenRouter
+
+**Goal / Цель:** Better free routing without changing how explicit model selection works; distinguish provider congestion from OpenRouter limits. / Повысить надёжность бесплатной маршрутизации, не подменяя выбранную модель, и отличать перегрузку поставщика от ограничений OpenRouter.
+
+- Automatic mode / Автоматический режим: `openrouter/free` lets the documented free router fail over among free options, with provider fallback enabled. Explicit `:free` IDs remain fixed, no hidden replacement model. / `openrouter/free` допускает запасные бесплатные варианты; конкретная модель остаётся фиксированной.
+- Guardrails / Ограничения: validate model ID, no model list, plugins or paid alternatives, and zero maximum price for prompt, completion, request and image. No automatic retry from the app. / Проверка идентификатора модели, запрет платных вариантов, нулевые пределы цен, без автоматического повтора приложения.
+- Error handling / Ошибки: allowlisted provider/header/limit_source metadata and retry timing only; provider, OpenRouter, or unknown. Unknown remains generic, never falsely labelled exhausted. Support 429 inside HTTP 200. No raw body, key or text in user errors. / Только известные признаки источника и время ожидания; необозначенный источник остаётся неопределённым. Учитываем 429 в HTTP 200, без вывода ключа, текста и тела ответа.
+- Existing app, Share and keyboard use shared bilingual wording. Preserve consent, offline, bundle IDs, and the original artifact. / Общие русские и английские сообщения; сохраняем согласие, офлайн, идентификаторы и исходный IPA.
+- Alternatives / Альтернативы: client retries could consume quota and mask account limits; paid fallback violates requirements; transparent free-router failover is preferred. / Повторы тратят квоту, платные варианты запрещены; выбираем прозрачный бесплатный резерв.
+- Live provider access remains unverified without user's own key. / Работа онлайн на реальном устройстве пока не подтверждена.
