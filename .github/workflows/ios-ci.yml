@@ -47,3 +47,32 @@ jobs:
           test -d "$KEYBOARD"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$KEYBOARD/Info.plist" | grep -Fxq 'com.apple.keyboard-service'
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:RequestsOpenAccess' "$KEYBOARD/Info.plist" | grep -Fxq 'true'
+
+
+  router-core:
+    name: OpenRouter core tests on Linux / Тесты ядра OpenRouter в Linux
+    if: github.ref == 'refs/heads/lapulya/ios-router-reliability'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run exact core tests with FoundationNetworking / Тесты ядра с FoundationNetworking
+        run: |
+          set -euo pipefail
+          swift --version
+          mkdir -p "$RUNNER_TEMP/router-core/Sources/LapulyaTranslator" "$RUNNER_TEMP/router-core/Tests/LapulyaTranslatorTests"
+          cd "$RUNNER_TEMP/router-core"
+          cat > Package.swift <<'EOF'
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(name: "RouterCore", targets: [
+              .target(name: "LapulyaTranslator"),
+              .testTarget(name: "LapulyaTranslatorTests", dependencies: ["LapulyaTranslator"])
+          ])
+          EOF
+          cp "$GITHUB_WORKSPACE/Core/TranslationTypes.swift" Sources/LapulyaTranslator/
+          # Only temporary test copies need Linux's separate Foundation networking module.
+          # Только временным копиям тестов нужен отдельный сетевой модуль Linux.
+          { printf 'import FoundationNetworking\n'; cat "$GITHUB_WORKSPACE/Core/OnlineTranslationClient.swift"; } > Sources/LapulyaTranslator/OnlineTranslationClient.swift
+          { printf 'import FoundationNetworking\n'; cat "$GITHUB_WORKSPACE/Tests/TranslationCoreTests.swift"; } > Tests/LapulyaTranslatorTests/TranslationCoreTests.swift
+          swift test
