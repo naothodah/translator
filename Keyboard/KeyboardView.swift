@@ -240,7 +240,7 @@ struct KeyboardView: View {
                     Text(t("Keychain недоступен: ключ можно использовать только в текущем сеансе.", "Keychain unavailable: use a session-only key."))
                         .font(.caption2)
                 }
-                Text(t("Модель бесплатная: openrouter/free. Ключ основного приложения здесь не читается.", "Free model: openrouter/free. The host app's key is not read here."))
+                Text(t("Бесплатная авторотация: openrouter/free. Ключ основного приложения здесь не читается.", "Automatic free routing: openrouter/free. The host app's key is not read here."))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -309,7 +309,8 @@ struct KeyboardView: View {
             case .missingAPIKey: t("Вставьте ключ или откройте основное приложение.", "Paste an API key or open the host app.")
             case .paidModelNotAllowed: t("Только бесплатная модель.", "Only a free model is permitted.")
             case .unauthorized: t("Неверный ключ OpenRouter.", "OpenRouter rejected the key.")
-            case .rateLimited: t("Лимит запросов. Попробуйте позже.", "Request limit reached. Try later.")
+            case .rateLimited: RateLimitDetails(origin: .unknown, retryAfterSeconds: nil, retryNotAdvised: false).message(english: interfaceEnglish)
+            case .rateLimitedDetail(let details): details.message(english: interfaceEnglish)
             case .missingOutput: t("Перевод не получен.", "No translation returned.")
             case .offlineUnavailable: t("Офлайн здесь недоступен. Вставьте исходный текст и используйте основное приложение.", "Offline is unavailable here. Insert the original and use the host app.")
             case .networkUnavailable: t("Нет соединения с OpenRouter.", "Couldn't connect to OpenRouter.")

@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen / Установка XcodeGen
-        run: brew install xcodegen
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
+          brew install xcodegen
       - name: Generate project / Генерация проекта
         run: |
           xcodebuild -version
@@ -76,3 +78,97 @@ jobs:
           { printf 'import FoundationNetworking\n'; cat "$GITHUB_WORKSPACE/Core/OnlineTranslationClient.swift"; } > Sources/LapulyaTranslator/OnlineTranslationClient.swift
           { printf 'import FoundationNetworking\n'; cat "$GITHUB_WORKSPACE/Tests/TranslationCoreTests.swift"; } > Tests/LapulyaTranslatorTests/TranslationCoreTests.swift
           swift test
+
+  iphone-ipa:
+    needs: [ios, router-core]
+    if: github.ref == 'refs/heads/lapulya/ios-router-reliability'
+    name: Unsigned ARM64 iPhoneOS / ARM64 без подписи
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode and install XcodeGen / Настройка Xcode и XcodeGen
+        run: |
+          set -euo pipefail
+          sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen --version
+          xcodegen generate
+      - name: Build unsigned physical iPhone app / Сборка приложения для iPhone без подписи
+        run: |
+          set -euo pipefail
+          xcodebuild -project LapulyaTranslator.xcodeproj \
+            -scheme LapulyaTranslator \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath .build-device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+      - name: Verify iPhoneOS ARM64 host and extensions / Проверка приложения и расширений iPhoneOS ARM64
+        run: |
+          set -euo pipefail
+          APP=.build-device/Build/Products/Release-iphoneos/LapulyaTranslator.app
+          SHARE="$APP/PlugIns/LapulyaShare.appex"
+          KEYBOARD="$APP/PlugIns/LapulyaKeyboard.appex"
+          function verify_bundle() {
+            local bundle="$1" expected_id="$2" executable build
+            test -d "$bundle"
+            test ! -e "$bundle/embedded.mobileprovision"
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$bundle/Info.plist" | grep -Fx "$expected_id"
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$bundle/Info.plist" | grep -Fx iPhoneOS
+            executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Info.plist")
+            test -f "$bundle/$executable"
+            test "$(xcrun lipo -archs "$bundle/$executable")" = arm64
+            build=$(xcrun vtool -show-build "$bundle/$executable")
+            printf '%s\n' "$build"
+            grep -Eq '^[[:space:]]*platform[[:space:]]+IOS[[:space:]]*$' <<< "$build"
+            printf 'Verified device executable / Проверена сборка устройства: %s (%s)\n' "$expected_id" arm64
+          }
+          verify_bundle "$APP" com.lapulya.translator
+          verify_bundle "$SHARE" com.lapulya.translator.share
+          verify_bundle "$KEYBOARD" com.lapulya.translator.keyboard
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$SHARE/Info.plist" | grep -Fx com.apple.share-services
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$KEYBOARD/Info.plist" | grep -Fx com.apple.keyboard-service
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:RequestsOpenAccess' "$KEYBOARD/Info.plist" | grep -Fx true
+      - name: Package and verify unsigned IPA / Упаковка и проверка IPA без подписи
+        run: |
+          set -euo pipefail
+          APP=.build-device/Build/Products/Release-iphoneos/LapulyaTranslator.app
+          mkdir -p .ipa-stage/Payload .ipa
+          ditto "$APP" .ipa-stage/Payload/LapulyaTranslator.app
+          (cd .ipa-stage && zip -qry "$GITHUB_WORKSPACE/.ipa/LapulyaTranslator-unsigned.ipa" Payload)
+          unzip -tqq .ipa/LapulyaTranslator-unsigned.ipa
+          python3 - <<'PY'
+          import plistlib
+          import zipfile
+          ipa = ".ipa/LapulyaTranslator-unsigned.ipa"
+          root = "Payload/LapulyaTranslator.app"
+          with zipfile.ZipFile(ipa) as archive:
+              names = set(archive.namelist())
+              assert all(n == "Payload/" or n.startswith(root + "/") for n in names)
+              assert not any(n.endswith("embedded.mobileprovision") for n in names)
+              for path, identifier in [
+                  (root, "com.lapulya.translator"),
+                  (root + "/PlugIns/LapulyaShare.appex", "com.lapulya.translator.share"),
+                  (root + "/PlugIns/LapulyaKeyboard.appex", "com.lapulya.translator.keyboard"),
+              ]:
+                  metadata = plistlib.loads(archive.read(path + "/Info.plist"))
+                  assert metadata["CFBundleIdentifier"] == identifier
+                  assert metadata["CFBundleSupportedPlatforms"] == ["iPhoneOS"]
+                  assert path + "/" + metadata["CFBundleExecutable"] in names
+                  print("Packaged / Упаковано:", identifier)
+              assert archive.testzip() is None
+          PY
+          (cd .ipa && shasum -a 256 LapulyaTranslator-unsigned.ipa > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Upload unsigned IPA artifact / Сохранение артефакта IPA без подписи
+        uses: actions/upload-artifact@v4
+        with:
+          name: LapulyaTranslator-0.1.1-unsigned-iphoneos-arm64
+          path: |
+            .ipa/LapulyaTranslator-unsigned.ipa
+            .ipa/SHA256SUMS.txt
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

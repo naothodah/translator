@@ -104,19 +104,50 @@ final class TranslationCoreTests: XCTestCase {
 
     func testProvider429IsNotReportedAsAnUnknownQuota() async {
         StubURLProtocol.responseHeaders = ["x-openrouter-error-origin": "provider", "Retry-After": "45"]
-        await assertDistinctRateLimit(status: 429, body: #"{"error":{"code":429,"message":"DO_NOT_EXPOSE_RAW_BODY"}}"#)
+        await assertDistinctRateLimit(status: 429, body: #"{"error":{"code":429,"message":"DO_NOT_EXPOSE_RAW_BODY"}}"#, origin: .provider, waitRange: 45...45)
     }
 
     func testAccount429WithDailyResetIsDistinct() async {
         StubURLProtocol.responseHeaders = ["X-RateLimit-Reset": String(Int((Date().timeIntervalSince1970 + 300) * 1000))]
-        await assertDistinctRateLimit(status: 429, body: #"{"error":{"code":429,"metadata":{"limit_source":"openrouter_free_tier_daily"}}}"#)
+        await assertDistinctRateLimit(status: 429, body: #"{"error":{"code":429,"metadata":{"limit_source":"openrouter_free_tier_daily"}}}"#, origin: .openRouter, waitRange: 295...300)
     }
 
     func testEmbeddedProvider429InHTTP200IsNotMissingOutput() async {
-        await assertDistinctRateLimit(status: 200, body: #"{"error":{"code":429,"metadata":{"limit_source":"upstream_provider_shared_pool"}}}"#)
+        await assertDistinctRateLimit(status: 200, body: #"{"error":{"code":429,"metadata":{"limit_source":"upstream_provider_shared_pool"}}}"#, origin: .provider)
     }
 
-    private func assertDistinctRateLimit(status: Int, body: String) async {
+
+    func testInvalidTimingAndUnknownOriginStayGeneric() async {
+        StubURLProtocol.responseHeaders = ["x-openrouter-error-origin": "DO_NOT_EXPOSE_RAW_BODY",
+                                           "Retry-After": "NaN", "X-RateLimit-Reset": "999999999999999999999"]
+        await assertHTTPError(429, expected: .rateLimited)
+    }
+
+    func testConflictingOriginsDoNotMakeAccountOrProviderClaim() async {
+        StubURLProtocol.responseHeaders = ["x-openrouter-error-origin": "provider", "Retry-After": "20"]
+        await assertDistinctRateLimit(status: 429, body: #"{"error":{"code":429,"metadata":{"limit_source":"openrouter_free_tier_daily"}}}"#,
+                                      origin: .unknown, waitRange: 20...20)
+    }
+
+    func testMetadataTimingFallbackWhenResponseHeaderIsAbsent() async {
+        await assertDistinctRateLimit(status: 429,
+                                      body: #"{"error":{"code":429,"metadata":{"limit_source":"openrouter_free_tier_per_minute","headers":{"Retry-After":"30"}}}}"#,
+                                      origin: .openRouter, waitRange: 30...30)
+    }
+
+    func testShouldNotRetrySameRequest() async {
+        StubURLProtocol.responseHeaders = ["X-Should-Retry": "false", "Retry-After": "12"]
+        await assertDistinctRateLimit(status: 429, body: #"{"error":{"code":429,"metadata":{"limit_source":"openrouter_guardrail_rate_limit"}}}"#,
+                                      origin: .openRouter, retryNotAdvised: true)
+    }
+
+    private func assertDistinctRateLimit(
+        status: Int,
+        body: String,
+        origin: RateLimitDetails.Origin,
+        waitRange: ClosedRange<Int>? = nil,
+        retryNotAdvised: Bool = false
+    ) async {
         var requests = 0
         StubURLProtocol.handler = { _ in
             requests += 1
@@ -126,9 +157,27 @@ final class TranslationCoreTests: XCTestCase {
             _ = try await client().translate(request, apiKey: "test-key", model: freeModel)
             XCTFail("Expected typed rate limit error")
         } catch {
-            XCTAssertNotEqual(error as? TranslationError, .rateLimited)
-            XCTAssertNotEqual(error as? TranslationError, .missingOutput)
-            XCTAssertFalse(String(describing: error).contains("DO_NOT_EXPOSE_RAW_BODY"))
+            guard let translatedError = error as? TranslationError,
+                  case .rateLimitedDetail(let details) = translatedError else {
+                XCTFail("Expected typed diagnostic; got \(error)")
+                return
+            }
+            XCTAssertEqual(details.origin, origin)
+            XCTAssertEqual(details.retryNotAdvised, retryNotAdvised)
+            if let waitRange {
+                guard let seconds = details.retryAfterSeconds else {
+                    XCTFail("Expected retry hint")
+                    return
+                }
+                XCTAssertTrue(waitRange.contains(seconds))
+            } else {
+                XCTAssertNil(details.retryAfterSeconds)
+            }
+            for english in [false, true] {
+                XCTAssertTrue(details.message(english: english).contains("429"))
+                XCTAssertFalse(details.message(english: english).contains("DO_NOT_EXPOSE_RAW_BODY"))
+                XCTAssertFalse(details.message(english: english).contains("test-key"))
+            }
         }
         XCTAssertEqual(requests, 1, "The client must not retry automatically")
     }

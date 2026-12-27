@@ -179,7 +179,8 @@ struct ContentView: View {
         case .missingAPIKey: t("Добавьте ключ OpenRouter в настройках.", "Add an OpenRouter API key in Settings.")
         case .paidModelNotAllowed: t("Разрешены только бесплатные модели OpenRouter.", "Only free OpenRouter models are allowed.")
         case .unauthorized: t("OpenRouter отклонил API-ключ. Проверьте его.", "OpenRouter rejected the API key. Check it in Settings.")
-        case .rateLimited: t("Лимит бесплатных запросов исчерпан. Попробуйте позже.", "Free request limit reached. Try again later.")
+        case .rateLimited: RateLimitDetails(origin: .unknown, retryAfterSeconds: nil, retryNotAdvised: false).message(english: interfaceEnglish)
+        case .rateLimitedDetail(let details): details.message(english: interfaceEnglish)
         case .missingOutput: t("Перевод не получен. Попробуйте ещё раз.", "No translation was returned. Try again.")
         case .offlineUnavailable: t("Офлайн-перевод недоступен. Проверьте загрузку языков или выберите другой язык.", "Offline translation unavailable. Check language downloads or choose another language.")
         case .networkUnavailable: t("Не удалось соединиться с OpenRouter.", "Couldn't connect to OpenRouter.")
@@ -216,7 +217,7 @@ private struct SettingsView: View {
                     TextField(t("Бесплатная модель", "Free model"), text: $freeModel)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    Text(t("Разрешены openrouter/free и идентификаторы с :free. Платные модели и платные fallback не используются.", "Allowed: openrouter/free and model IDs ending in :free. No paid models or fallback."))
+                    Text(t("openrouter/free автоматически выбирает бесплатный резерв. Указанная модель :free не заменяется; платные варианты запрещены.", "openrouter/free can automatically use free alternatives. A selected :free model is not replaced; paid options are blocked."))
                         .font(.footnote)
                     if model.hasAPIKey {
                         Button(t("Удалить API-ключ", "Delete API key"), role: .destructive) {

@@ -178,6 +178,9 @@ struct ShareView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .textFieldStyle(.roundedBorder)
+            Text(t("openrouter/free выбирает бесплатный резерв; выбранная :free модель фиксирована.", "openrouter/free can use free alternatives; a chosen :free model is fixed."))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             if model.hasSavedAPIKey {
                 Button(t("Удалить сохранённый ключ", "Delete saved key"), role: .destructive) {
                     model.removeSavedKey()
@@ -242,7 +245,8 @@ struct ShareView: View {
         case .missingAPIKey: t("Введите ключ OpenRouter или используйте основное приложение.", "Enter an OpenRouter key or use the host app.")
         case .paidModelNotAllowed: t("Допустимы только бесплатные модели.", "Only free models are allowed.")
         case .unauthorized: t("OpenRouter отклонил API-ключ.", "OpenRouter rejected the API key.")
-        case .rateLimited: t("Достигнут лимит запросов. Попробуйте позже.", "Request limit reached. Try later.")
+        case .rateLimited: RateLimitDetails(origin: .unknown, retryAfterSeconds: nil, retryNotAdvised: false).message(english: interfaceEnglish)
+        case .rateLimitedDetail(let details): details.message(english: interfaceEnglish)
         case .missingOutput: t("Перевод не получен.", "No translation was returned.")
         case .offlineUnavailable:
             t("Офлайн-перевод недоступен здесь. Скопируйте текст и откройте основное приложение или явно выберите онлайн.", "Offline translation is unavailable here. Copy the text into the host app, or explicitly select online.")

@@ -55,20 +55,10 @@ Vision использует модели, которые уже есть в си
 
 Точное совпадение короткого текста рассчитано на симулятор или устройство с доступной моделью Vision. Если рантайм вернёт другой глиф, тест должен упасть, а не маскировать расхождение.
 
-## Что нельзя проверить здесь
+## Интеграция и фактическая проверка
 
-Этот модуль добавляется отдельным PR и сознательно не меняет `App`, `Core`, `project.yml` и CI. Пока интеграция не подключит `OCR/` и `OCRTests/` к Xcode-цели, `xcodebuild test` эти тесты не запустит.
+Первоначальный модуль добавлялся отдельным PR. В текущей сборке `OCR/` и `OCRTests/` подключены к Xcode-целям, а сервис используется расширением «Поделиться». В предыдущей версии 0.1.0 пользователь подтвердил распознавание текста изображения на iPhone 13 через «Поделиться». Это не подтверждает все языки или точность каждого изображения.
 
-Не проверено в среде без macOS, Xcode и iOS Simulator:
+## English summary
 
-- компиляция под iOS 18;
-- прогон XCTest;
-- фактическая точность Vision на симуляторе и устройстве;
-- список языков на конкретной ОС;
-- поведение Share Extension и скриншотов с реального iPhone.
-
-Симулятор тоже не доказывает качество OCR на устройстве: модели и шрифты могут отличаться. Установка на iPhone требует отдельной подписи и здесь не выполнялась.
-
-## Интеграция
-
-После ревью в `project.yml` нужно добавить исходники `OCR` в целевой таргет приложения или расширения и `OCRTests` в тестовый таргет. Этот PR этих правок не содержит.
+The Vision OCR module recognizes text from an existing CGImage on-device, returns text in reading order, and has no network client or translation fallback. Individual language support depends on the device. Both OCR source and tests are integrated into Xcode targets, and Share uses the service for images. The user confirmed OCR via Share on a physical iPhone 13 with version 0.1.0; this is not proof of every language or image's accuracy.
